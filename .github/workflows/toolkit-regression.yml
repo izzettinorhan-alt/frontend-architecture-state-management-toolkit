@@ -1,0 +1,33 @@
+name: BOOK89 full regression
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Retrieve and verify published source
+        run: |
+          curl --fail --location --retry 2 -o toolkit.zip https://github.com/izzettinorhan-alt/frontend-architecture-state-management-toolkit/releases/download/v1.0.0-rc.1/BOOK89_OEL_FRONTEND_TOOLKIT_v1.0.0_RC.zip
+          echo 'f57c28aec20bedcdd78853cb90ccb18f142ce0a3db154ff2535ef2777f365d85  toolkit.zip' | sha256sum -c -
+          unzip -q toolkit.zip -d toolkit
+          cd toolkit
+          sha256sum -c COMPANION_SHA256SUMS.txt
+      - name: Install all pinned dependencies
+        working-directory: toolkit
+        run: |
+          set -e
+          for lab in react-lab store-lab framework-lab remote-lab; do
+            (cd "$lab" && npm ci --no-audit --no-fund)
+          done
+      - name: Run and verify all 222 regression tests
+        working-directory: toolkit
+        run: |
+          set -euo pipefail
+          node --test --test-reporter=tap | tee full-tests.tap
+          grep -E '^# tests 222$' full-tests.tap
+          grep -E '^# pass 222$' full-tests.tap
+          grep -E '^# fail 0$' full-tests.tap
